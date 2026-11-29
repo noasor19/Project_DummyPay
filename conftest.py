@@ -54,7 +54,7 @@ def logged_in_users(new_context):
     return page_a, page_b
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def api_client_factory(playwright):
     contexts = []
 
@@ -66,7 +66,7 @@ def api_client_factory(playwright):
             password,
         ]):
             pytest.fail("Missing API configuration or user credentials")
-
+        
         auth_request = playwright.request.new_context(
             base_url=SUPABASE_URL,
             extra_http_headers={
@@ -109,11 +109,11 @@ def api_client_factory(playwright):
         context.dispose()
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def api_user_a(api_client_factory):
     return api_client_factory(USER_A_EMAIL, USER_A_PASSWORD)
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def api_user_b(api_client_factory):
     return api_client_factory(USER_B_EMAIL, USER_B_PASSWORD)
