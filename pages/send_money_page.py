@@ -92,3 +92,9 @@ class SendMoneyPage(BasePage):
         ).inner_text()
 
         return summary.split("They received ", 1)[1].removesuffix(".")
+
+    def get_receiving_currency(self):
+        pattern = re.compile(r"receives in ([A-Z]{3})\.")
+        text = self.page.get_by_text(pattern).inner_text()
+
+        return pattern.search(text).group(1)
