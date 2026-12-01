@@ -72,3 +72,28 @@ def test_dash_06_unknown_page_redirects(logged_in_page_a):
     dashboard = DashboardPage(logged_in_page_a)
     expect(dashboard.heading).to_be_visible()
     expect(logged_in_page_a).to_have_url(re.compile(r"vercel\.app/$"))
+
+
+@pytest.mark.regression
+@pytest.mark.browser_context_args(viewport={"width": 390, "height": 844})
+def test_dash_07_navigation_on_phone_viewport(logged_in_page_a):
+    """TC-RESP-01: Navigation works on a phone-sized viewport."""
+    page = logged_in_page_a
+    dashboard = DashboardPage(page)
+
+    expect(dashboard.heading).to_be_visible()
+    expect(dashboard.open_navigation_button).to_be_visible()
+
+    dashboard.open_navigation_button.click()
+    dashboard.go_to("Payment Cards")
+
+    expect(
+        page.get_by_role("heading", name="Payment Cards", exact=True)
+    ).to_be_visible()
+
+    expect(dashboard.open_navigation_button).to_be_visible()
+
+    assert page.evaluate(
+        "document.documentElement.scrollWidth <= "
+        "document.documentElement.clientWidth"
+    ), "Payment Cards page overflows horizontally"
