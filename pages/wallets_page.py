@@ -30,3 +30,8 @@ class WalletsPage(BasePage):
     def get_rate(self) -> float:
         # "Rate: 1 ILS = 0.299419 USD" -> 0.299419
         return float(self.rate_text.inner_text().split("=")[1].split()[0])
+
+    def get_wallet_balance(self, currency: str):
+        return self.page.get_by_test_id(
+        f"wallet-{currency}"
+        ).get_by_text(re.compile(r"^[^\d]*\d[\d,]*\.\d{2}$"))

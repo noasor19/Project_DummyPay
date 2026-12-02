@@ -6,7 +6,7 @@ from playwright.sync_api import expect
 from pages.send_money_page import SendMoneyPage
 from pages.wallets_page import WalletsPage
 from utilities.config import USER_A_EMAIL, USER_B_EMAIL
-
+from decimal import Decimal
 
 def go_to_amount_step(send_page: SendMoneyPage):
     send_page.open()
@@ -15,9 +15,10 @@ def go_to_amount_step(send_page: SendMoneyPage):
 
 
 def to_minor(amount_text: str) -> int:
-    # "£2.38" -> 238
-    return round(float(amount_text[1:].replace(",", "")) * 100)
+    number = re.search(r"\d[\d,]*\.\d{2}", amount_text)
+    assert number, f"Could not read amount: {amount_text}"
 
+    return int(Decimal(number.group().replace(",", "")) * 100)
 
 # ---------- B's test ----------
 
@@ -39,22 +40,42 @@ def test_send_money_successfully(logged_in_page_b):
 
 @pytest.mark.regression
 def test_send_02_recipient_receives_money(logged_in_users):
-    """TC-SEND-02: The recipient's balance grows by the converted amount"""
+    """TC-SEND-02: The recipient's balance grows by the converted amount."""
     page_a, page_b = logged_in_users
-    wallets_b = WalletsPage(page_b)
-    wallets_b.open()
-    gbp_balance = page_b.get_by_text(re.compile(r"^£"))
-    text_before = gbp_balance.inner_text()
 
     send_page = SendMoneyPage(page_a)
-    send_page.send_money(recipient_email=USER_B_EMAIL, currency="ILS", amount="1.00")
+    send_page.open()
+    send_page.find_recipient(USER_B_EMAIL)
+    send_page.continue_to_amount()
+
+    receiving_currency = send_page.get_receiving_currency()
+
+    wallets_b = WalletsPage(page_b)
+    wallets_b.open()
+
+    balance = wallets_b.get_wallet_balance(receiving_currency)
+    expect(balance).to_be_visible()
+    balance_before = to_minor(balance.inner_text())
+
+    send_page.select_wallet("ILS")
+    send_page.fill_amount("1.00")
+    send_page.review_transfer()
+    send_page.confirm_and_send()
+    send_page.send_now()
+
     expect(send_page.transfer_complete).to_be_visible()
     received = to_minor(send_page.get_received_amount())
+    assert received > 0, "Expected a positive received amount"
+
+    expected_minor = balance_before + received
+    expected_number = (
+        f"{expected_minor // 100:,}.{expected_minor % 100:02d}"
+    )
 
     wallets_b.open()
-    expect(gbp_balance).not_to_have_text(text_before)
-    assert to_minor(gbp_balance.inner_text()) - to_minor(text_before) == received
-
+    expect(balance).to_have_text(
+        re.compile(rf"^[^\d]*{re.escape(expected_number)}$")
+    )
 
 @pytest.mark.regression
 def test_send_03_decimal_amount(logged_in_page_a):

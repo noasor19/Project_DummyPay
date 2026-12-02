@@ -1,3 +1,9 @@
+import os
+import re
+
+import pytest_html
+
+from utilities.github_issues import find_or_create_issue
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -117,3 +123,59 @@ def api_user_a(api_client_factory):
 @pytest.fixture(scope="session")
 def api_user_b(api_client_factory):
     return api_client_factory(USER_B_EMAIL, USER_B_PASSWORD)
+
+
+@pytest.hookimpl(hookwrapper=True, tryfirst=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+
+    # A real XFAIL, rather than a normal skip or an XPASS.
+    if report.when != "call":
+        return
+
+    if not report.skipped or not hasattr(report, "wasxfail"):
+        return
+
+    reason = str(report.wasxfail)
+    extras = getattr(report, "extras", [])
+
+    existing_link = re.search(
+        r"https://github\.com/[\w.-]+/[\w.-]+/issues/\d+",
+        reason,
+    )
+
+    issue_url = None
+
+    if existing_link:
+        issue_url = existing_link.group(0)
+
+    elif os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("GITHUB_TOKEN"):
+        try:
+            issue_url = find_or_create_issue(item.nodeid, reason)
+        except Exception as error:
+            # Reporting problems must not replace the test result.
+            message = (
+                "Automatic GitHub issue reporting failed: "
+                f"{type(error).__name__}"
+            )
+            print(message)
+            extras.append(
+                pytest_html.extras.text(message, name="Issue reporting error")
+            )
+
+    else:
+        extras.append(
+            pytest_html.extras.text(
+                "Automatic issue creation runs in GitHub Actions only.",
+                name="Issue reporting",
+            )
+        )
+
+    if issue_url:
+        print(f"GitHub issue: {issue_url}")
+        extras.append(
+            pytest_html.extras.url(issue_url, name="GitHub Issue")
+        )
+
+    report.extras = extras

@@ -14,6 +14,7 @@ class DashboardPage(BasePage):
         self.menu = page.get_by_role("navigation")
         self.account_menu_button = page.get_by_role("button", name=re.compile("Account menu"))
         self.sign_out_button = page.get_by_role("menuitem", name="Sign out", exact=True)
+        self.open_navigation_button = page.get_by_role("button", name="Open navigation", exact=True)
         
     def open(self):
         super().open("/")
