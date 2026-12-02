@@ -5,6 +5,13 @@ import pytest
 from utilities.config import USER_B_EMAIL
 
 
+@pytest.fixture(scope="module", autouse=True)
+def fresh_exchange_rates(api_user_a):
+    # Transfers fail with RATE_STALE when rates are older than 26 hours
+    response = api_user_a.post("/functions/v1/fx-refresh", data={})
+    assert response.status == 200
+
+
 def get_balance(api, currency):
     response = api.get(
         "/rest/v1/wallets",
